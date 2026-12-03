@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Juegos Security Market</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de equipo, enérgico, legible de lejos (proyector) y en el celular
+   IDEA: tablero de concurso televisivo
+   PICTURE: el propio juego (pregunta, tablero, imágenes) ocupa la pantalla
+   COLOUR/TYPE: azul Security Market de fondo, naranja de acento; respuestas en naranja, azul, celeste y blanco; Gilroy si está instalada
+   LAYOUT: admin = escenario + barra lateral con posiciones; jugador = una columna */
+:root{color-scheme:dark;
+/* COLORES DE MARCA — cambiá estos dos para ajustar el naranja y el azul */
+--naranja:#f7941d;--azul:#0b2c66;
+--bg:var(--azul);--panel:#12397f;--panel2:#1d4b9a;--deep:#071e4a;--ink:#fff;--mute:#aac0e6;--acc:var(--naranja);--accInk:#2b1600;--hot:#ff6a13;
+--a0:var(--naranja);--a1:#2f7df6;--a2:#5cc8ff;--a3:#f4f6fb;--ok:#22a35a;--no:#d93c3c;--r:16px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Gilroy,"Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 18px;font-weight:800;background:var(--panel2)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.btn-acc{background:var(--acc);color:var(--accInk)}
+.btn-hot{background:var(--hot);color:#fff}
+.btn-ghost{background:transparent;border:2px solid var(--panel2)}
+input[type=text]{width:100%;font-size:20px;padding:14px 16px;border-radius:12px;border:2px solid var(--panel2);background:var(--deep)}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border-radius:var(--r);padding:18px}
+.status{position:fixed;top:0;left:0;right:0;z-index:50;background:var(--acc);color:var(--accInk);text-align:center;font-weight:800;padding:6px;font-size:14px}
+.status:empty{display:none}
+/* modal */
+.modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:60;padding:16px}
+.modal .card{max-width:440px;width:100%;display:grid;gap:16px}
+/* ---------- ADMIN ---------- */
+.admin{display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto 1fr;min-height:100vh}
+.top{grid-column:1/-1;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px 22px;background:var(--deep)}
+.top b{font-size:18px}
+.code{font-weight:800;letter-spacing:.12em;background:var(--panel2);padding:4px 10px;border-radius:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#567;margin-right:6px;vertical-align:middle}
+.dot.on{background:#4ade80}
+#stage{padding:clamp(16px,3vw,40px);display:flex;flex-direction:column;gap:22px}
+#side{background:var(--deep);padding:18px;display:flex;flex-direction:column;gap:18px;border-left:1px solid #ffffff10}
+.games{display:grid;gap:8px}
+.games button{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.games button.now{background:var(--acc);color:var(--accInk)}
+.games .tag{font-size:12px;font-weight:600;opacity:.85}
+table.board{width:100%;border-collapse:collapse;font-size:14px}
+.board th{color:var(--mute);font-weight:600;text-align:right;padding:4px 4px;font-size:12px}
+.board td{padding:7px 4px;border-top:1px solid #ffffff12;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.board td.n,.board th.n{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.board td.t{font-weight:800;color:var(--acc)}
+.lobby{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:28px;align-items:start}
+.qr{background:#fff;border-radius:var(--r);padding:14px;width:min(340px,80vw)}
+.qr img{display:block;width:100%;height:auto}
+.url{font-size:14px;overflow-wrap:anywhere;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--panel2);border-radius:999px;padding:8px 8px 8px 16px;font-weight:700;display:flex;align-items:center;gap:6px}
+.chip.off{opacity:.45}
+.chip button{min-height:28px;width:28px;padding:0;border-radius:50%;background:#0003;font-size:14px}
+.chips.ro .chip{padding:8px 16px}
+.big{font-size:clamp(34px,5vw,56px);font-weight:800;line-height:1.05}
+.qtext{font-size:clamp(24px,3.4vw,44px);font-weight:800;line-height:1.15;text-wrap:balance}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.timer{font-size:44px;font-weight:800;min-width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--accInk);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:#ffffff14;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .2s linear}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.opt{border-radius:var(--r);padding:20px;min-height:96px;font-size:clamp(18px,2.2vw,26px);font-weight:800;display:flex;gap:14px;align-items:center;text-align:left;color:#fff;position:relative;overflow:hidden}
+.opt .sh{font-size:1.2em;opacity:.9;flex:none}
+.opt .cnt{margin-left:auto;font-size:.9em;background:#0004;padding:2px 10px;border-radius:99px}
+.opt.dim{opacity:.28}
+.opt.good{outline:5px solid #fff;outline-offset:3px}
+.c0{background:var(--a0);color:var(--accInk)}.c1{background:var(--a1);color:#fff}.c2{background:var(--a2);color:#06213f}.c3{background:var(--a3);color:var(--azul)}
+.prog{display:grid;gap:10px}
+.prog .pr{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 70px;gap:12px;align-items:center}
+.prog .bar{height:18px}
+.prog .bar i{background:var(--a2)}
+.pics{display:flex;align-items:center;justify-content:center;gap:clamp(10px,3vw,36px);flex-wrap:wrap}
+.pic{width:clamp(120px,22vw,240px);aspect-ratio:1;background:var(--panel);border-radius:22px;display:grid;place-items:center;overflow:hidden}
+.pic .emo{font-size:clamp(70px,13vw,150px);line-height:1}
+.pic img{width:100%;height:100%;object-fit:cover}
+.plus{font-size:clamp(36px,6vw,64px);font-weight:800;color:var(--acc)}
+.blanks{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.blanks span{width:clamp(22px,4vw,40px);height:clamp(30px,5vw,50px);border-bottom:4px solid var(--mute);display:grid;place-items:center;font-weight:800;font-size:clamp(18px,3vw,32px)}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;max-width:760px}
+.pod{background:var(--panel);border-radius:var(--r) var(--r) 0 0;padding:16px 10px;text-align:center;display:grid;gap:4px}
+.pod .pn{font-weight:800;font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.pod .pp{color:var(--acc);font-weight:800}
+.pod .pm{font-size:34px}
+.pod.p1{min-height:210px;background:var(--acc);color:var(--accInk)}.pod.p1 .pp{color:var(--accInk)}
+.pod.p2{min-height:160px}.pod.p3{min-height:130px}
+.prize{background:var(--acc);color:var(--accInk);border-radius:var(--r);padding:18px 22px;display:grid;gap:4px;max-width:760px}
+.prize .big{font-size:clamp(28px,4vw,46px)}
+.list{display:grid;gap:6px;max-width:760px;padding:0;margin:0;list-style:none}
+.list li{display:flex;justify-content:space-between;gap:12px;background:var(--panel);padding:10px 16px;border-radius:12px;font-weight:700}
+.list li.me{outline:3px solid var(--acc)}
+.list li span:last-child{font-variant-numeric:tabular-nums;color:var(--acc)}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+details summary{cursor:pointer;font-weight:700;color:var(--mute);min-height:32px}
+.prz{display:grid;gap:8px;margin-top:10px}
+.prz label{font-size:13px;color:var(--mute)}
+.prz input{font-size:15px;padding:10px 12px}
+@media(max-width:900px){.admin{grid-template-columns:1fr}#side{border-left:0}.lobby{grid-template-columns:1fr}}
+/* admin desde el celular */
+@media(max-width:600px){
+ .top{gap:8px 14px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+ .top b{font-size:15px;width:100%}
+ #stage{padding:16px 14px 0;gap:16px}
+ .admin .big{font-size:30px}
+ .admin .qtext{font-size:22px}
+ .admin .opt{min-height:64px;font-size:16px;padding:12px;gap:8px}
+ .admin .opts{gap:8px}
+ .admin .timer{min-width:60px;height:60px;font-size:28px}
+ .qr{width:min(300px,100%);margin-inline:auto}
+ .lobby>div:first-child{justify-items:center!important;text-align:center}
+ .prog .pr{grid-template-columns:minmax(0,96px) minmax(0,1fr) 58px;gap:8px;font-size:14px}
+ .admin .pic{width:min(36vw,150px)}.admin .pic .emo{font-size:min(20vw,90px)}
+ .admin .foot{position:sticky;bottom:0;background:var(--bg);padding:12px 0 max(12px,env(safe-area-inset-bottom));margin-inline:-14px;padding-inline:14px;box-shadow:0 -10px 20px var(--bg)}
+ .admin .foot button{flex:1}
+ .admin .podium{gap:6px}.pod .pm{font-size:26px}
+ #side{padding:16px 14px max(24px,env(safe-area-inset-bottom))}
+}
+.tip{background:var(--panel);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px;font-size:14px;max-width:520px}
+/* ---------- JUGADOR ---------- */
+.pl{max-width:560px;margin:0 auto;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 16px 28px;display:flex;flex-direction:column;gap:18px}
+.pl .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.pl .hd b{color:var(--ink)}
+.pl .opts{gap:10px}
+.pl .opt{min-height:88px;font-size:19px;padding:16px}
+.pl .opt:active{transform:scale(.97)}
+.pl .opts.vf .opt{min-height:120px;justify-content:center;font-size:24px}
+.center{text-align:center;display:grid;gap:12px;justify-items:center}
+.res{border-radius:22px;padding:28px 18px;text-align:center;display:grid;gap:8px}
+.res.ok{background:var(--ok)}.res.no{background:var(--no)}.res.wait{background:var(--panel)}
+.res .big{font-size:40px}
+.mem{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;user-select:none}
+.mem button{aspect-ratio:1;min-height:0;padding:0;border-radius:12px;background:var(--a1);font-size:clamp(26px,9vw,44px);line-height:1;display:grid;place-items:center;transition:transform .15s,background .15s}
+.mem button.open{background:#fff;transform:scale(1.04)}
+.mem button.done{background:var(--acc);opacity:.9}
+.mem button.joker{background:var(--panel);color:var(--acc);font-size:15px;font-weight:800;cursor:default}
+.mem button.back::after{content:"?";font-size:.7em;font-weight:800;color:#ffffffb0}
+.pl .pic{width:clamp(110px,38vw,180px)}
+.pl .pic .emo{font-size:clamp(64px,22vw,110px)}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="status" class="status"></div>
+<div id="app"><div class="pl"><p class="mute">Cargando…</p></div></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURACIÓN — editá acá preguntas, imágenes, tiempos y premios
+   ===================================================================== */
+const CONFIG = {
+  titulo: 'Juegos Security Market',
+  premios: ['Premio Juego 1', 'Premio Juego 2', 'Premio Juego 3'],   // también se editan desde el panel del admin
+
+  // JUEGO 1 — 10 preguntas. tipo 'mc' = múltiple opción (correcta = índice desde 0), 'vf' = verdadero/falso
+  trivia: {
+    segundos: 20, puntosMax: 1000,   // respuesta correcta: entre 500 y 1000 según la rapidez
+    preguntas: [
+      { tipo: 'mc', texto: '¿Cuál es el planeta más grande del sistema solar?', opciones: ['Saturno', 'Júpiter', 'Neptuno', 'La Tierra'], correcta: 1 },
+      { tipo: 'vf', texto: 'El Río de la Plata es considerado el estuario más ancho del mundo.', correcta: true },
+      { tipo: 'mc', texto: '¿En qué año ganó Uruguay su primer Mundial de fútbol?', opciones: ['1924', '1930', '1950', '1934'], correcta: 1 },
+      { tipo: 'vf', texto: 'Los pulpos tienen tres corazones.', correcta: true },
+      { tipo: 'mc', texto: '¿Qué elemento químico tiene el símbolo "Fe"?', opciones: ['Flúor', 'Fósforo', 'Hierro', 'Plata'], correcta: 2 },
+      { tipo: 'vf', texto: 'La Gran Muralla China se ve a simple vista desde la Luna.', correcta: false },
+      { tipo: 'mc', texto: '¿Quién pintó "La noche estrellada"?', opciones: ['Claude Monet', 'Pablo Picasso', 'Salvador Dalí', 'Vincent van Gogh'], correcta: 3 },
+      { tipo: 'mc', texto: '¿Qué significa la sigla CCTV?', opciones: ['Circuito cerrado de televisión', 'Control central de transmisión de video', 'Cámara compacta de TV', 'Canal codificado de televisión'], correcta: 0 },
+      { tipo: 'vf', texto: 'El inglés es el idioma con más hablantes nativos del mundo.', correcta: false },
+      { tipo: 'mc', texto: '¿Cuál es la capital de Australia?', opciones: ['Sídney', 'Melbourne', 'Canberra', 'Perth'], correcta: 2 }
+    ]
+  },
+
+  // JUEGO 2 — memory 5x5: 12 pares + 1 casillero comodín en el centro
+  memory: {
+    segundos: 180,
+    iconos: ['🔒', '🔑', '📷', '🚨', '🛡️', '💡', '📱', '🖥️', '🔔', '🚪', '📡', '🔋'],
+    comodin: 'SM',
+    puntosPorPar: 250, bonusCompleto: 3000, bonusTiempoMax: 4000   // máximo 10.000
+  },
+
+  // JUEGO 3 — dos imágenes forman una palabra. imgs: emoji o URL https:// de una imagen
+  palabras: {
+    segundos: 45, puntosMax: 2000,   // correcta: entre 1000 y 2000 según la rapidez. La pista aparece a mitad de tiempo
+    lista: [
+      { imgs: ['🐕', '🎲'], respuesta: 'candado',  pista: 'Lo usás para cerrar un portón' },
+      { imgs: ['😀', '🥬'], respuesta: 'caracol',  pista: 'Lleva su casa a cuestas' },
+      { imgs: ['🛏️', '🦁'], respuesta: 'camaleón', pista: 'Cambia de color' },
+      { imgs: ['🍞', '🦶'], respuesta: 'pantalón', pista: 'Prenda de vestir' },
+      { imgs: ['🏹', '👁️'], respuesta: 'arcoíris', pista: 'Aparece después de la lluvia' }
+    ]
+  }
+};
+/* ===================================================================== */
+{
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fmt = n => Number(n || 0).toLocaleString('es-UY');
+const sum = a => a.reduce((x, y) => x + y, 0);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const P = new URLSearchParams(location.search);
+const SALA = (P.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const PH = P.get('peerhost');                       // solo para pruebas con un servidor PeerJS propio
+const PEER_OPTS = PH ? { host: PH.split(':')[0], port: +(PH.split(':')[1] || 9000), path: '/', secure: false } : {};
+const PREFIX = 'smkt-juegos-v1-';
+const IS_ADMIN = !SALA;
+const SHAPES = ['▲', '◆', '●', '■'];
+const QS = CONFIG.trivia.preguntas.map(q => q.tipo === 'vf'
+  ? { texto: q.texto, opciones: ['Verdadero', 'Falso'], correcta: q.correcta ? 0 : 1, vf: true }
+  : { texto: q.texto, opciones: q.opciones, correcta: q.correcta, vf: false });
+const WORDS = CONFIG.palabras.lista;
+const NPAIRS = CONFIG.memory.iconos.length;
+const DUR = { 1: CONFIG.trivia.segundos * 1000, 2: CONFIG.memory.segundos * 1000, 3: CONFIG.palabras.segundos * 1000 };
+const GAME_NAMES = ['Preguntas', 'Memory', 'Palabras'];
+const pic = x => /^(https:|data:image\/)/.test(x) ? `<div class="pic"><img src="${esc(x)}" alt=""></div>` : `<div class="pic"><span class="emo">${esc(x)}</span></div>`;
+const optClass = (q, i) => q.vf ? (i === 0 ? 'c1' : 'c0') : 'c' + i;
+const optShape = (q, i) => q.vf ? (i === 0 ? '✓' : '✕') : SHAPES[i];
+const timerEl = (end, cls = 'timer') => `<div class="${cls}" data-end="${end}">${Math.max(0, Math.ceil((end - Date.now()) / 1000))}</div>`;
+const barEl = (end, dur) => `<div class="bar"><i data-end="${end}" data-dur="${dur}" style="width:${Math.max(0, (end - Date.now()) / dur * 100)}%"></i></div>`;
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !document.hidden && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+document.addEventListener('click', keepAwake, { capture: true });
+const IS_MOBILE = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+function setStatus(t) { $('#status').textContent = t || ''; }
+function ask(msg, okText = 'Sí', cancelText = 'Cancelar') {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="card"><p style="margin:0;font-size:18px">${esc(msg)}</p><div class="row"><button class="btn-acc" data-v="1">${esc(okText)}</button>${cancelText ? `<button class="btn-ghost" data-v="0">${esc(cancelText)}</button>` : ''}</div></div>`;
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; m.remove(); res(b.dataset.v === '1'); });
+    document.body.appendChild(m); m.querySelector('button').focus();
+  });
+}
+function podiumHtml(r) {
+  const cell = (x, k, medal) => x ? `<div class="pod p${k}"><div class="pm">${medal}</div><div class="pn">${esc(x.name)}</div><div class="pp">${fmt(x.pts)} pts</div></div>` : `<div class="pod p${k}"><div class="pm">${medal}</div><div class="pn mute">—</div></div>`;
+  return `<div class="podium">${cell(r[1], 2, '🥈')}${cell(r[0], 1, '🥇')}${cell(r[2], 3, '🥉')}</div>`;
+}
+
+// timers visuales (admin y jugador)
+setInterval(() => {
+  const now = Date.now();
+  for (const el of $$('[data-end]')) {
+    const left = Math.max(0, +el.dataset.end - now);
+    if (el.dataset.dur) el.style.width = (left / +el.dataset.dur * 100) + '%';
+    else el.textContent = Math.ceil(left / 1000);
+  }
+  if (IS_ADMIN) { if (S) adminTick(now); } else playerTick(now);
+}, 200);
+
+if (typeof Peer === 'undefined') {
+  app.innerHTML = `<div class="pl center"><h2>No se pudo cargar la conexión</h2><p class="mute">Revisá que haya internet y recargá la página.</p><button class="btn-acc" onclick="location.reload()">Recargar</button></div>`;
+  throw new Error('PeerJS no cargó');
+}
+
+/* =====================================================================
+   ADMIN
+   ===================================================================== */
+var S = null;
+let peer = null, netOk = false, netMsg = 'Conectando…', qrData = '', joinUrl = '', lastSig = '';
+const conns = new Map(), seen = new Map();
+
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+function fresh() { const s = { sala: newCode(), view: 'lobby', game: 0, played: [false, false, false], premios: CONFIG.premios.slice(), players: {}, g: null }; shuffleAll(s); return s; }
+function shuf(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const range = n => Array.from({ length: n }, (_, i) => i);
+// orden de preguntas, orden de opciones y orden de palabras al azar (V/F mantiene Verdadero–Falso)
+function shuffleAll(s) { s.t1 = { order: shuf(range(QS.length)), perms: QS.map(q => q.vf ? [0, 1] : shuf(range(q.opciones.length))) }; s.t3 = shuf(range(WORDS.length)); }
+function Q(i) { const k = S.t1.order[i], q = QS[k], pm = S.t1.perms[k]; return { texto: q.texto, vf: q.vf, opciones: pm.map(j => q.opciones[j]), correcta: pm.indexOf(q.correcta) }; }
+function W(i) { return WORDS[S.t3[i]]; }
+function resetAll() {
+  for (const p of Object.values(S.players)) { p.scores = [0, 0, 0]; p.ms = [0, 0, 0]; }
+  S.played = [false, false, false]; S.view = 'lobby'; S.game = 0; S.g = null; shuffleAll(S); commit();
+}
+function save() { store.set('smkt-admin', S); }
+function onlineIds() { const now = Date.now(); return Object.keys(S.players).filter(id => { const c = conns.get(id); return c && c.open && now - (seen.get(id) || 0) < 13000; }); }
+function allIn(fn) { const on = onlineIds(); return on.length > 0 && on.every(fn); }
+function send(pid, msg) { const c = conns.get(pid); if (c && c.open) { try { c.send(msg); } catch (e) {} } }
+function pushAll() { for (const pid of Object.keys(S.players)) send(pid, snap(pid)); }
+function commit() { save(); renderAdmin(); pushAll(); }
+function ranking(k) {
+  return Object.entries(S.players).map(([pid, p]) => ({ pid, name: p.name,
+    pts: k === 't' ? sum(p.scores) : p.scores[k], ms: k === 't' ? sum(p.ms) : p.ms[k] }))
+    .sort((a, b) => b.pts - a.pts || a.ms - b.ms || a.name.localeCompare(b.name));
+}
+
+function snap(pid) {
+  const p = S.players[pid], g = S.g, now = Date.now();
+  const o = { t: 'state', view: S.view, game: S.game, titulo: CONFIG.titulo, premios: S.premios,
+    me: { name: p.name, total: sum(p.scores), scores: p.scores }, online: onlineIds().length };
+  if (S.view === 'lobby') o.names = onlineIds().map(id => S.players[id].name);
+  if (S.view === 'game' && g) {
+    if (S.game === 1) {
+      const q = Q(g.qi), a = g.answers[pid];
+      o.q = { i: g.qi, n: QS.length, texto: q.texto, opciones: q.opciones, vf: q.vf, stage: g.stage, remain: g.endAt - now, dur: DUR[1],
+        mine: a ? (g.stage === 'r' ? { choice: a.choice, ok: a.ok, pts: a.pts } : { choice: a.choice }) : null,
+        correcta: g.stage === 'r' ? q.correcta : null };
+    }
+    if (S.game === 2) o.m = { rid: g.rid, layout: g.layout, stage: g.stage, remain: g.endAt - now, dur: DUR[2], pairs: (g.prog[pid] || {}).pairs || 0, comodin: CONFIG.memory.comodin, npairs: NPAIRS };
+    if (S.game === 3) {
+      const w = W(g.wi), a = g.answers[pid];
+      o.w = { i: g.wi, n: WORDS.length, imgs: w.imgs, len: norm(w.respuesta).length, pista: w.pista || '', stage: g.stage, remain: g.endAt - now, dur: DUR[3],
+        mine: a ? { ok: a.ok, tries: a.tries, pts: a.pts } : null, respuesta: g.stage === 'r' || (a && a.ok) ? w.respuesta : null };
+    }
+  }
+  if (S.view === 'results' || S.view === 'final') {
+    const r = ranking(S.view === 'final' ? 't' : S.game - 1);
+    o.rank = r.slice(0, 5).map(x => ({ name: x.name, pts: x.pts }));
+    o.pos = r.findIndex(x => x.pid === pid) + 1; o.of = r.length;
+    o.myPts = (r.find(x => x.pid === pid) || {}).pts || 0;
+    o.winner = r[0] && r[0].pts > 0 ? r[0].name : '';
+    o.premio = S.view === 'results' ? S.premios[S.game - 1] : '';
+  }
+  return o;
+}
+
+function onMsg(c, d) {
+  if (!d || typeof d !== 'object') return;
+  const now = Date.now();
+  if (d.t === 'join') {
+    const pid = String(d.pid || ''); if (!/^[a-z0-9]{8,24}$/.test(pid)) return;
+    let name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!name) return;
+    let p = S.players[pid];
+    if (!p) {
+      const taken = new Set(Object.values(S.players).map(x => x.name.toLowerCase()));
+      const base = name; let i = 2; while (taken.has(name.toLowerCase())) name = base + ' ' + (i++);
+      p = S.players[pid] = { name, scores: [0, 0, 0], ms: [0, 0, 0] };
+    }
+    const old = conns.get(pid); if (old && old !== c) { try { old.close(); } catch (e) {} }
+    c.pid = pid; conns.set(pid, c); seen.set(pid, now);
+    save(); send(pid, snap(pid)); lastSig = ''; return;
+  }
+  const pid = c.pid; if (!pid || !S.players[pid] || conns.get(pid) !== c) return;
+  seen.set(pid, now);
+  if (d.t === 'ping') return;
+  const g = S.g, p = S.players[pid];
+  if (S.view !== 'game' || !g) return;
+
+  if (d.t === 'answer' && S.game === 1 && g.stage === 'q' && d.i === g.qi && !g.answers[pid] && now <= g.endAt + 500) {
+    const q = Q(g.qi), ch = d.choice | 0; if (ch < 0 || ch >= q.opciones.length) return;
+    const ms = Math.min(now - g.startAt, DUR[1]), ok = ch === q.correcta;
+    const pts = ok ? Math.round(CONFIG.trivia.puntosMax * (0.5 + 0.5 * Math.max(0, 1 - ms / DUR[1]))) : 0;
+    g.answers[pid] = { choice: ch, ok, pts, ms }; p.scores[0] += pts; if (ok) p.ms[0] += ms;
+    save(); send(pid, snap(pid));
+    if (allIn(id => g.answers[id])) reveal(); else renderAdmin();
+  }
+  if (d.t === 'mem' && S.game === 2 && g.stage === 'play' && d.rid === g.rid) {
+    const pairs = Math.max(0, Math.min(NPAIRS, d.pairs | 0));
+    const pr = g.prog[pid] || (g.prog[pid] = { pairs: 0, doneMs: 0 });
+    if (pairs > pr.pairs) {
+      pr.pairs = pairs; if (pairs === NPAIRS && !pr.doneMs) pr.doneMs = Math.min(now - g.startAt, DUR[2]);
+      save(); send(pid, snap(pid));
+      if (allIn(id => g.prog[id] && g.prog[id].doneMs)) endMemory(); else renderAdmin();
+    }
+  }
+  if (d.t === 'word' && S.game === 3 && g.stage === 'q' && d.i === g.wi && now <= g.endAt + 500) {
+    const a = g.answers[pid] || (g.answers[pid] = { ok: false, tries: 0, pts: 0, ms: 0 });
+    if (a.ok) return;
+    a.tries++;
+    if (norm(d.text) && norm(d.text) === norm(W(g.wi).respuesta)) {
+      a.ok = true; a.ms = Math.min(now - g.startAt, DUR[3]);
+      a.pts = Math.round(CONFIG.palabras.puntosMax * (0.5 + 0.5 * Math.max(0, 1 - a.ms / DUR[3])));
+      p.scores[2] += a.pts; p.ms[2] += a.ms;
+    }
+    save(); send(pid, snap(pid));
+    if (allIn(id => g.answers[id] && g.answers[id].ok)) reveal(); else renderAdmin();
+  }
+}
+
+function makeLayout() {
+  const a = CONFIG.memory.iconos.concat(CONFIG.memory.iconos);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  a.splice(12, 0, ''); return a;
+}
+function startGame(n) {
+  for (const p of Object.values(S.players)) { p.scores[n - 1] = 0; p.ms[n - 1] = 0; }
+  if (n === 1 || n === 3) { const t = {}; shuffleAll(t); if (n === 1) S.t1 = t.t1; else S.t3 = t.t3; }
+  const now = Date.now(); S.view = 'game'; S.game = n;
+  if (n === 1) S.g = { qi: 0, stage: 'q', startAt: now, endAt: now + DUR[1], answers: {} };
+  if (n === 2) S.g = { rid: Math.random().toString(36).slice(2, 10), layout: makeLayout(), stage: 'play', startAt: now, endAt: now + DUR[2], prog: {} };
+  if (n === 3) S.g = { wi: 0, stage: 'q', startAt: now, endAt: now + DUR[3], answers: {} };
+  commit();
+}
+function reveal() { if (S.g && S.g.stage === 'q') { S.g.stage = 'r'; commit(); } }
+function nextStep() {
+  const g = S.g, now = Date.now();
+  if (S.game === 1) { if (g.qi < QS.length - 1) S.g = { qi: g.qi + 1, stage: 'q', startAt: now, endAt: now + DUR[1], answers: {} }; else return finishGame(); }
+  if (S.game === 3) { if (g.wi < WORDS.length - 1) S.g = { wi: g.wi + 1, stage: 'q', startAt: now, endAt: now + DUR[3], answers: {} }; else return finishGame(); }
+  commit();
+}
+function cutTime() { if (S.game === 2) endMemory(); else reveal(); }
+function endMemory() {
+  const g = S.g; if (!g || g.stage !== 'play') return;
+  const M = CONFIG.memory;
+  for (const [pid, p] of Object.entries(S.players)) {
+    const pr = g.prog[pid] || { pairs: 0, doneMs: 0 };
+    p.scores[1] = pr.pairs * M.puntosPorPar + (pr.doneMs ? M.bonusCompleto + Math.round(M.bonusTiempoMax * Math.max(0, 1 - pr.doneMs / DUR[2])) : 0);
+    p.ms[1] = pr.doneMs || DUR[2];
+  }
+  g.stage = 'end'; finishGame();
+}
+function finishGame() { S.played[S.game - 1] = true; S.view = 'results'; commit(); }
+function adminTick(now) {
+  const sig = onlineIds().join(',');
+  if (sig !== lastSig) { lastSig = sig; renderAdmin(); if (S.view === 'lobby') pushAll(); }
+  const g = S.g;
+  if (S.view === 'game' && g) {
+    if ((S.game === 1 || S.game === 3) && g.stage === 'q' && now >= g.endAt) reveal();
+    if (S.game === 2 && g.stage === 'play' && now >= g.endAt) endMemory();
+  }
+}
+
+function renderAdmin() {
+  if (!$('#stage')) {
+    app.innerHTML = `<div class="admin"><header class="top" id="top"></header><main id="stage"></main>
+      <aside id="side"><div id="ctrl"></div><div id="board"></div>
+      <details><summary>Premios de cada juego</summary><div class="prz">${[0, 1, 2].map(i => `<label for="pz${i}">Juego ${i + 1} · ${GAME_NAMES[i]}</label><input type="text" id="pz${i}" data-pz="${i}" maxlength="60">`).join('')}</div></details>
+      <button class="btn-ghost" id="resetAll" style="border-color:var(--acc);color:var(--acc)">Resetear todos los juegos</button>
+      <button class="btn-ghost" id="newSala">Crear sala nueva</button></aside></div>`;
+    $$('[data-pz]').forEach(el => { el.value = S.premios[+el.dataset.pz]; el.addEventListener('change', () => { S.premios[+el.dataset.pz] = el.value.trim() || CONFIG.premios[+el.dataset.pz]; commit(); }); });
+    $('#resetAll').addEventListener('click', async () => { if (await ask('¿Resetear todos los juegos? Los puntajes vuelven a cero y se mezclan de nuevo las preguntas, las opciones y las palabras. Los jugadores siguen conectados.', 'Resetear')) resetAll(); });
+    $('#newSala').addEventListener('click', async () => { if (await ask('¿Crear una sala nueva? Se pierden los jugadores y puntajes actuales.', 'Crear sala nueva')) { store.del('smkt-admin'); location.reload(); } });
+    app.addEventListener('click', onAdminClick);
+  }
+  const on = onlineIds();
+  $('#top').innerHTML = `<b>${esc(CONFIG.titulo)}</b><span>Sala <span class="code">${esc(S.sala)}</span></span>
+    <span class="small"><span class="dot ${netOk ? 'on' : ''}"></span>${esc(netOk ? 'Conectado' : netMsg)}</span>
+    <span class="small">${on.length} jugador${on.length === 1 ? '' : 'es'} en línea</span>`;
+  // controles
+  const cur = S.view === 'game' ? S.game : 0;
+  $('#ctrl').innerHTML = `<div class="games">
+    <button data-a="lobby" class="${S.view === 'lobby' ? 'now' : ''}"><span>Sala de espera</span><span class="tag">QR</span></button>
+    ${[1, 2, 3].map(n => `<button data-a="start" data-n="${n}" class="${cur === n || (S.view === 'results' && S.game === n) ? 'now' : ''}"><span>Juego ${n} · ${GAME_NAMES[n - 1]}</span><span class="tag">${cur === n ? 'en curso' : S.played[n - 1] ? 'jugado ✓ · repetir' : 'habilitar'}</span></button>`).join('')}
+    <button data-a="final" class="${S.view === 'final' ? 'now' : ''}"><span>Tabla general final</span><span class="tag">🏆</span></button></div>`;
+  // tabla
+  const r = ranking('t'), onSet = new Set(on);
+  $('#board').innerHTML = `<h3 style="margin-bottom:8px">Tabla de posiciones</h3>${r.length ? `<table class="board"><thead><tr><th class="n">Jugador</th><th>J1</th><th>J2</th><th>J3</th><th>Total</th></tr></thead><tbody>
+    ${r.map((x, i) => { const p = S.players[x.pid]; return `<tr><td class="n"><span class="dot ${onSet.has(x.pid) ? 'on' : ''}"></span>${i + 1}. ${esc(p.name)}</td><td>${fmt(p.scores[0])}</td><td>${fmt(p.scores[1])}</td><td>${fmt(p.scores[2])}</td><td class="t">${fmt(x.pts)}</td></tr>`; }).join('')}
+    </tbody></table>` : '<p class="mute small">Todavía no hay jugadores.</p>'}`;
+  $('#stage').innerHTML = stageHtml(on);
+}
+
+function stageHtml(on) {
+  const g = S.g;
+  if (S.view === 'lobby') {
+    const local = location.protocol === 'file:';
+    const ids = Object.keys(S.players);
+    return `<div class="lobby"><div style="display:grid;gap:12px;justify-items:start">
+        <div class="qr">${qrData ? `<img src="${qrData}" alt="Código QR para entrar">` : '<p style="color:#000">QR no disponible</p>'}</div>
+        <div>Código de sala <span class="code">${esc(S.sala)}</span></div>
+        <div class="url">${esc(joinUrl)}</div>
+        <button class="btn-ghost small" data-a="copy">Copiar enlace</button>
+        ${IS_MOBILE ? '<p class="tip">Estás manejando el juego desde el celular: dejá esta pantalla abierta todo el tiempo. Si cambiás de app o se bloquea el teléfono, los jugadores se desconectan hasta que vuelvas.</p>' : ''}
+        ${local ? '<p class="small" style="color:var(--acc);max-width:340px">Este archivo está abierto desde tu computadora: el QR solo funciona cuando la página está subida a un hosting (https://…).</p>' : ''}
+      </div>
+      <div style="display:grid;gap:18px">
+        <h1 class="big">Escaneá el QR y poné tu nombre</h1>
+        <p class="mute" style="margin:0;font-size:20px">${on.length} en línea · esperando que estén todos</p>
+        <div class="chips">${ids.map(id => `<span class="chip ${on.includes(id) ? '' : 'off'}">${esc(S.players[id].name)}<button data-a="kick" data-pid="${esc(id)}" aria-label="Quitar a ${esc(S.players[id].name)}">✕</button></span>`).join('') || '<span class="mute">Nadie todavía…</span>'}</div>
+        <div class="foot"><button class="btn-acc" data-a="start" data-n="${S.played[0] ? (S.played[1] ? 3 : 2) : 1}" ${on.length ? '' : 'disabled'}>Empezar Juego ${S.played[0] ? (S.played[1] ? 3 : 2) : 1}</button></div>
+      </div></div>`;
+  }
+  if (S.view === 'game' && S.game === 1) {
+    const q = Q(g.qi), n = Object.keys(g.answers).length, rev = g.stage === 'r';
+    const counts = q.opciones.map((_, i) => Object.values(g.answers).filter(a => a.choice === i).length);
+    const fast = Object.entries(g.answers).filter(([, a]) => a.ok).sort((a, b) => a[1].ms - b[1].ms).slice(0, 3);
+    return `<div class="meta"><span class="mute" style="font-size:20px">Juego 1 · Pregunta ${g.qi + 1} de ${QS.length}</span>${rev ? '' : timerEl(g.endAt)}</div>
+      ${rev ? '' : barEl(g.endAt, DUR[1])}
+      <div class="qtext">${esc(q.texto)}</div>
+      <div class="opts">${q.opciones.map((o, i) => `<div class="opt ${optClass(q, i)} ${rev ? (i === q.correcta ? 'good' : 'dim') : ''}"><span class="sh">${optShape(q, i)}</span>${esc(o)}${rev ? `<span class="cnt">${counts[i]}</span>` : ''}</div>`).join('')}</div>
+      ${rev && fast.length ? `<div class="card"><b>Más rápidos:</b> ${fast.map(([id, a]) => `${esc(S.players[id]?.name)} (+${fmt(a.pts)})`).join(' · ')}</div>` : ''}
+      <div class="foot"><span class="mute" style="align-self:center">Respondieron ${n} de ${on.length}</span>
+      ${rev ? `<button class="btn-acc" data-a="next">${g.qi < QS.length - 1 ? 'Siguiente pregunta' : 'Ver resultados del juego'}</button>` : `<button class="btn-hot" data-a="cut">Cortar tiempo</button>`}</div>`;
+  }
+  if (S.view === 'game' && S.game === 2) {
+    const ids = Object.keys(S.players).sort((a, b) => ((g.prog[b] || {}).pairs || 0) - ((g.prog[a] || {}).pairs || 0));
+    return `<div class="meta"><div><span class="mute" style="font-size:20px">Juego 2</span><h1 class="big">Memory</h1></div>${timerEl(g.endAt)}</div>
+      ${barEl(g.endAt, DUR[2])}
+      <p class="mute" style="margin:0">Cada uno juega en su celular. Encontrá los ${NPAIRS} pares lo antes posible.</p>
+      <div class="prog">${ids.map(id => { const pr = g.prog[id] || { pairs: 0 }; return `<div class="pr"><b style="overflow-wrap:anywhere">${esc(S.players[id].name)}</b><div class="bar"><i style="width:${pr.pairs / NPAIRS * 100}%"></i></div><span>${pr.doneMs ? '✓ ' + (pr.doneMs / 1000).toFixed(1) + 's' : pr.pairs + '/' + NPAIRS}</span></div>`; }).join('')}</div>
+      <div class="foot"><button class="btn-hot" data-a="cut">Terminar juego</button></div>`;
+  }
+  if (S.view === 'game' && S.game === 3) {
+    const w = W(g.wi), rev = g.stage === 'r';
+    const ok = Object.entries(g.answers).filter(([, a]) => a.ok).sort((a, b) => a[1].ms - b[1].ms);
+    const letters = norm(w.respuesta).toUpperCase().split('');
+    return `<div class="meta"><span class="mute" style="font-size:20px">Juego 3 · Palabra ${g.wi + 1} de ${WORDS.length}</span>${rev ? '' : timerEl(g.endAt)}</div>
+      ${rev ? '' : barEl(g.endAt, DUR[3])}
+      <div class="pics">${pic(w.imgs[0])}<span class="plus">+</span>${pic(w.imgs[1])}</div>
+      <div class="blanks">${letters.map(l => `<span>${rev ? esc(l) : ''}</span>`).join('')}</div>
+      ${rev ? `<p class="big" style="text-align:center">${esc(w.respuesta.toUpperCase())}</p>` : ''}
+      <div class="card"><b>Acertaron (${ok.length}):</b> ${ok.map(([id, a]) => `${esc(S.players[id]?.name)} (+${fmt(a.pts)})`).join(' · ') || '<span class="mute">nadie todavía</span>'}</div>
+      <div class="foot">${rev ? `<button class="btn-acc" data-a="next">${g.wi < WORDS.length - 1 ? 'Siguiente palabra' : 'Ver resultados del juego'}</button>` : `<button class="btn-hot" data-a="cut">Cortar tiempo</button>`}</div>`;
+  }
+  if (S.view === 'results' || S.view === 'final') {
+    const fin = S.view === 'final', r = ranking(fin ? 't' : S.game - 1), win = r[0] && r[0].pts > 0 ? r[0] : null;
+    const nextN = !fin && S.game < 3 ? S.game + 1 : 0;
+    return `<span class="mute" style="font-size:20px">${fin ? 'Resultado final · suma de los 3 juegos' : `Juego ${S.game} · ${GAME_NAMES[S.game - 1]} terminado`}</span>
+      ${!fin ? `<div class="prize"><span>${esc(S.premios[S.game - 1])} para</span><span class="big">${win ? esc(win.name) : 'nadie (sin puntos)'}</span></div>` : `<h1 class="big">${win ? '🏆 ' + esc(win.name) : 'Sin puntos todavía'}</h1>`}
+      ${podiumHtml(r)}
+      <ol class="list">${r.slice(3).map((x, i) => `<li><span>${i + 4}. ${esc(x.name)}</span><span>${fmt(x.pts)}</span></li>`).join('')}</ol>
+      <div class="foot">${nextN ? `<button class="btn-acc" data-a="start" data-n="${nextN}">Empezar Juego ${nextN}</button>` : ''}
+      ${!fin ? `<button data-a="final">Ver tabla general</button>` : ''}<button class="btn-ghost" data-a="lobby">Volver a la sala de espera</button></div>`;
+  }
+  return '';
+}
+
+async function onAdminClick(e) {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'start') {
+    const n = +b.dataset.n;
+    if (S.view === 'game' && !(await ask(`Hay un juego en curso. ¿Dejarlo y empezar el Juego ${n}?`, 'Empezar'))) return;
+    if (S.played[n - 1] && !(await ask(`El Juego ${n} ya se jugó. Si lo repetís, se borran sus puntos. ¿Seguir?`, 'Repetir'))) return;
+    startGame(n);
+  }
+  if (a === 'next') nextStep();
+  if (a === 'cut') cutTime();
+  if (a === 'lobby') { if (S.view === 'game' && !(await ask('¿Salir del juego en curso? Los puntos ganados hasta ahora se mantienen.', 'Salir'))) return; S.view = 'lobby'; S.g = null; commit(); }
+  if (a === 'final') { if (S.view === 'game' && !(await ask('¿Salir del juego en curso y mostrar la tabla general?', 'Mostrar'))) return; S.view = 'final'; commit(); }
+  if (a === 'copy') { try { await navigator.clipboard.writeText(joinUrl); b.textContent = 'Copiado ✓'; } catch (err) { b.textContent = 'No se pudo copiar'; } }
+  if (a === 'kick') {
+    const pid = b.dataset.pid, p = S.players[pid]; if (!p) return;
+    if (!(await ask(`¿Quitar a ${p.name} de la partida?`, 'Quitar'))) return;
+    send(pid, { t: 'kicked' }); const c = conns.get(pid); setTimeout(() => { try { c && c.close(); } catch (err) {} }, 300);
+    conns.delete(pid); delete S.players[pid]; commit();
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (IS_ADMIN && !document.hidden && peer) { if (peer.destroyed) hStart(); else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} } } });
+function hStart() {
+  peer = new Peer(PREFIX + S.sala, PEER_OPTS);
+  peer.on('open', () => { netOk = true; renderAdmin(); });
+  peer.on('connection', c => {
+    c.on('data', d => { try { onMsg(c, d); } catch (err) { console.error(err); } });
+    c.on('close', () => { if (c.pid && conns.get(c.pid) === c) conns.delete(c.pid); });
+    c.on('error', () => { if (c.pid && conns.get(c.pid) === c) conns.delete(c.pid); });
+  });
+  peer.on('disconnected', () => { netOk = false; netMsg = 'Reconectando…'; renderAdmin(); setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (err) {} }, 2000); });
+  peer.on('error', err => {
+    console.warn('peer', err.type);
+    if (err.type === 'unavailable-id') { netOk = false; netMsg = 'Recuperando la sala, esperá unos segundos…'; renderAdmin(); try { peer.destroy(); } catch (x) {} setTimeout(hStart, 4000); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+      netOk = false; netMsg = 'Sin conexión, reintentando…'; renderAdmin();
+      setTimeout(() => { if (peer.destroyed) hStart(); else if (peer.disconnected) { try { peer.reconnect(); } catch (x) {} } }, 3000);
+    }
+  });
+}
+
+async function adminInit() {
+  const prev = store.get('smkt-admin');
+  if (prev && prev.sala && prev.players) {
+    const n = Object.keys(prev.players).length;
+    app.innerHTML = '<div class="pl"></div>';
+    const keep = await ask(`Hay una partida guardada (sala ${prev.sala}, ${n} jugador${n === 1 ? '' : 'es'}). ¿Continuarla?`, 'Continuar', 'Crear sala nueva');
+    S = keep ? prev : fresh();
+  } else S = fresh();
+  if (!S.premios) S.premios = CONFIG.premios.slice();
+  if (!S.t1 || S.t1.order.length !== QS.length || !S.t3 || S.t3.length !== WORDS.length) shuffleAll(S);
+  save();
+  joinUrl = location.origin + location.pathname + '?sala=' + S.sala + (PH ? '&peerhost=' + encodeURIComponent(PH) : '');
+  try {
+    const tmp = document.createElement('div');
+    new QRCode(tmp, { text: joinUrl, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+    const cv = tmp.querySelector('canvas'); qrData = cv ? cv.toDataURL() : (tmp.querySelector('img') || {}).src || '';
+  } catch (err) { qrData = ''; }
+  app.innerHTML = '';
+  renderAdmin(); hStart(); keepAwake();
+}
+
+/* =====================================================================
+   JUGADOR
+   ===================================================================== */
+let me = null, conn = null, retryT = null, ST = null, lastKey = '', MEM = null, prevTries = -1;
+function pidNew() { return (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 16).padEnd(10, 'x'); }
+
+function pStart() {
+  peer = new Peer(PEER_OPTS);
+  peer.on('open', () => pConnect());
+  peer.on('disconnected', () => setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 2000));
+  peer.on('error', err => {
+    if (err.type === 'peer-unavailable') { setStatus('Esperando al organizador… (la sala todavía no está abierta)'); pRetry(); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type)) { setStatus('Sin conexión, reintentando…'); pRetry(); }
+  });
+}
+function pRetry() {
+  if (retryT) return;
+  retryT = setTimeout(() => {
+    retryT = null;
+    if (peer.destroyed) return pStart();
+    if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
+    pConnect();
+  }, 2500);
+}
+function pConnect() {
+  if (conn) { const o = conn; conn = null; try { o.close(); } catch (e) {} }
+  const c = peer.connect(PREFIX + SALA, { reliable: true, serialization: 'json' }); conn = c;
+  c.on('open', () => { if (conn !== c) return; setStatus(''); if (me && me.name) c.send({ t: 'join', pid: me.pid, name: me.name }); });
+  c.on('data', d => { if (conn === c) { try { onState(d); } catch (e) { console.error(e); } } });
+  c.on('close', () => { if (conn !== c) return; setStatus('Reconectando…'); pRetry(); });
+  c.on('error', () => { if (conn !== c) return; pRetry(); });
+  setTimeout(() => { if (conn === c && !c.open) pRetry(); }, 9000);
+}
+function psend(m) { if (conn && conn.open) { try { conn.send(m); return true; } catch (e) {} } setStatus('Sin conexión, reintentando…'); pRetry(); return false; }
+setInterval(() => { if (!IS_ADMIN && me && me.name) psend({ t: 'ping' }); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!IS_ADMIN && !document.hidden && peer && (!conn || !conn.open)) pRetry(); });
+
+function onState(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'kicked') { store.del('smkt-p-' + SALA); me = { pid: pidNew(), name: '' }; ST = null; lastKey = ''; app.innerHTML = `<div class="pl center"><h2>El organizador te quitó de la partida</h2><button class="btn-acc" onclick="location.reload()">Volver a entrar</button></div>`; return; }
+  if (d.t !== 'state') return;
+  const local = Date.now();
+  for (const k of ['q', 'm', 'w']) if (d[k] && d[k].remain != null) d[k].end = local + d[k].remain;
+  ST = d; me.name = d.me.name; store.set('smkt-p-' + SALA, me);
+  renderPlayer();
+}
+
+function pKey(d) {
+  if (d.view === 'game') {
+    if (d.q) return `q|${d.q.i}|${d.q.stage}|${d.q.mine ? d.q.mine.choice : '-'}`;
+    if (d.m) return `m|${d.m.rid}|${d.m.stage}`;
+    if (d.w) return `w|${d.w.i}|${d.w.stage}|${d.w.mine ? d.w.mine.tries + ':' + d.w.mine.ok : '-'}`;
+  }
+  return d.view + '|' + d.game + '|' + (d.names || []).join(',') + '|' + (d.pos || '') + '|' + (d.myPts || '');
+}
+function hd() { return `<div class="hd"><span><b>${esc(me.name)}</b></span><span>${fmt(ST.me.total)} pts</span></div>`; }
+
+function renderPlayer() {
+  if (!me || !me.name) return renderJoin();
+  if (!ST) { app.innerHTML = `<div class="pl center"><h2>Conectando con la sala ${esc(SALA)}…</h2><p class="mute">Si tarda, revisá que el organizador tenga la pantalla abierta.</p></div>`; return; }
+  const key = pKey(ST); if (key === lastKey) return; lastKey = key;
+  const d = ST;
+  if (d.view === 'lobby') {
+    app.innerHTML = `<div class="pl">${hd()}<div class="center" style="margin-top:6vh"><h1 class="big">¡Estás adentro!</h1><p class="mute" style="font-size:18px;margin:0">Esperá a que el organizador empiece el juego.</p></div>
+      <div class="card"><p class="small mute" style="margin:0 0 10px">${d.names.length} en línea</p><div class="chips ro">${d.names.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div></div></div>`;
+    return;
+  }
+  if (d.view === 'game' && d.q) return renderTrivia(d.q);
+  if (d.view === 'game' && d.m) return renderMemory(d.m);
+  if (d.view === 'game' && d.w) return renderWord(d.w);
+  if (d.view === 'results' || d.view === 'final') {
+    const fin = d.view === 'final';
+    app.innerHTML = `<div class="pl">${hd()}
+      <span class="mute">${fin ? 'Resultado final' : `Juego ${d.game} · ${GAME_NAMES[d.game - 1]} terminado`}</span>
+      ${!fin ? `<div class="prize"><span>${esc(d.premio)} para</span><span class="big">${d.winner ? esc(d.winner) : 'nadie'}</span></div>` : `<h1 class="big">${d.winner ? '🏆 ' + esc(d.winner) : ''}</h1>`}
+      <div class="res wait"><span class="mute">Tu puesto${fin ? ' general' : ''}</span><span class="big">${d.pos}° de ${d.of}</span><span>${fmt(d.myPts)} pts</span></div>
+      <ol class="list">${d.rank.map((x, i) => `<li class="${x.name === me.name ? 'me' : ''}"><span>${i + 1}. ${esc(x.name)}</span><span>${fmt(x.pts)}</span></li>`).join('')}</ol>
+      <p class="mute small center">Esperá la próxima indicación del organizador.</p></div>`;
+  }
+}
+
+function renderJoin() {
+  if (!SALA) return;
+  app.innerHTML = `<div class="pl"><div style="margin-top:8vh;display:grid;gap:8px"><span class="mute">Sala <span class="code">${esc(SALA)}</span></span><h1 class="big">${esc(CONFIG.titulo)}</h1></div>
+    <form id="jf" class="card" style="display:grid;gap:14px"><label for="nm" style="font-weight:700">Tu nombre</label>
+    <input type="text" id="nm" maxlength="24" autocomplete="nickname" placeholder="Ej.: Sofía" required>
+    <button class="btn-acc" type="submit" style="font-size:20px">Entrar</button></form></div>`;
+  $('#jf').addEventListener('submit', e => {
+    e.preventDefault(); const name = $('#nm').value.replace(/\s+/g, ' ').trim().slice(0, 24); if (!name) return;
+    me.name = name; store.set('smkt-p-' + SALA, me); lastKey = '';
+    app.innerHTML = `<div class="pl center"><h2>Entrando…</h2></div>`;
+    if (conn && conn.open) conn.send({ t: 'join', pid: me.pid, name }); else { setStatus('Conectando…'); pRetry(); }
+  });
+  $('#nm').focus();
+}
+
+function renderTrivia(q) {
+  const top = `${hd()}<div class="meta"><span class="mute">Pregunta ${q.i + 1} de ${q.n}</span>${q.stage === 'q' ? timerEl(q.end, 'timer') : ''}</div>${q.stage === 'q' ? barEl(q.end, q.dur) : ''}<div class="qtext" style="font-size:24px">${esc(q.texto)}</div>`;
+  if (q.stage === 'q' && !q.mine) {
+    app.innerHTML = `<div class="pl">${top}<div class="opts ${q.vf ? 'vf' : ''}">${q.opciones.map((o, i) => `<button class="opt ${optClass(q, i)}" data-c="${i}"><span class="sh">${optShape(q, i)}</span>${esc(o)}</button>`).join('')}</div></div>`;
+    $$('[data-c]').forEach(b => b.addEventListener('click', () => {
+      if (Date.now() > q.end) return;
+      if (psend({ t: 'answer', i: q.i, choice: +b.dataset.c })) { $$('[data-c]').forEach(x => { x.disabled = true; if (x !== b) x.classList.add('dim'); }); }
+    }));
+    return;
+  }
+  if (q.stage === 'q') {
+    app.innerHTML = `<div class="pl">${top}<div class="res wait"><span class="mute">Respondiste</span><span class="big" style="font-size:28px">${optShape(q, q.mine.choice)} ${esc(q.opciones[q.mine.choice])}</span><span class="mute">Esperá a que termine el tiempo…</span></div></div>`;
+    return;
+  }
+  const m = q.mine;
+  app.innerHTML = `<div class="pl">${top}
+    <div class="res ${m && m.ok ? 'ok' : 'no'}"><span class="big">${m ? (m.ok ? '¡Correcto!' : 'Incorrecto') : 'Sin respuesta'}</span><span style="font-size:22px;font-weight:800">${m && m.ok ? '+' + fmt(m.pts) + ' pts' : '+0'}</span></div>
+    <div class="card"><span class="mute small">Respuesta correcta</span><div style="font-size:20px;font-weight:800">${optShape(q, q.correcta)} ${esc(q.opciones[q.correcta])}</div></div>
+    <p class="mute small center">Esperá la próxima pregunta…</p></div>`;
+}
+
+function renderMemory(m) {
+  if (!MEM || MEM.rid !== m.rid) {
+    const done = store.get('smkt-mem-' + m.rid) || [];
+    MEM = { rid: m.rid, layout: m.layout, open: [], done: new Set(done), busy: false, end: m.end };
+  }
+  MEM.end = m.end;
+  if (m.stage !== 'play') { app.innerHTML = `<div class="pl center">${hd()}<h2>¡Tiempo!</h2><p class="mute">Calculando resultados…</p></div>`; return; }
+  app.innerHTML = `<div class="pl">${hd()}<div class="meta"><div><span class="mute small">Juego 2</span><h2>Memory</h2></div><span id="mp" style="font-weight:800;font-size:20px"></span>${timerEl(m.end, 'timer')}</div>${barEl(m.end, m.dur)}
+    <div class="mem" id="mb">${m.layout.map((x, i) => x === '' ? `<button class="joker" disabled>${esc(m.comodin)}</button>` : `<button data-i="${i}" aria-label="Carta ${i + 1}"></button>`).join('')}</div>
+    <p id="mmsg" class="mute small center" style="margin:0"></p></div>`;
+  $('#mb').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) memClick(+b.dataset.i); });
+  memDraw();
+}
+function memDraw() {
+  const n = MEM.done.size / 2;
+  for (const b of $$('#mb [data-i]')) {
+    const i = +b.dataset.i, d = MEM.done.has(i), o = MEM.open.includes(i);
+    b.className = d ? 'done' : o ? 'open' : 'back';
+    b.textContent = d || o ? MEM.layout[i] : '';
+  }
+  const mp = $('#mp'); if (mp) mp.textContent = `${n}/${MEM.layout.filter(x => x).length / 2}`;
+  const mm = $('#mmsg'); if (mm) mm.textContent = n * 2 === MEM.layout.filter(x => x).length ? '¡Completaste el tablero! Esperá a los demás.' : '';
+}
+function memClick(i) {
+  if (MEM.busy || MEM.done.has(i) || MEM.open.includes(i) || !MEM.layout[i] || Date.now() > MEM.end) return;
+  MEM.open.push(i);
+  if (MEM.open.length === 2) {
+    const [a, b] = MEM.open;
+    if (MEM.layout[a] === MEM.layout[b]) {
+      MEM.done.add(a); MEM.done.add(b); MEM.open = [];
+      store.set('smkt-mem-' + MEM.rid, [...MEM.done]);
+      psend({ t: 'mem', rid: MEM.rid, pairs: MEM.done.size / 2 });
+    } else { MEM.busy = true; setTimeout(() => { MEM.open = []; MEM.busy = false; memDraw(); }, 750); }
+  }
+  memDraw();
+}
+
+function renderWord(w) {
+  const tries = w.mine ? w.mine.tries : 0, wrong = w.mine && !w.mine.ok && tries > prevTries && prevTries >= 0;
+  prevTries = tries;
+  const top = `${hd()}<div class="meta"><span class="mute">Palabra ${w.i + 1} de ${w.n}</span>${w.stage === 'q' ? timerEl(w.end, 'timer') : ''}</div>${w.stage === 'q' ? barEl(w.end, w.dur) : ''}
+    <div class="pics">${pic(w.imgs[0])}<span class="plus">+</span>${pic(w.imgs[1])}</div>`;
+  if (w.stage === 'q' && !(w.mine && w.mine.ok)) {
+    const pistaAt = w.end - w.dur / 2;
+    app.innerHTML = `<div class="pl">${top}
+      <div class="blanks">${Array.from({ length: w.len }, () => '<span></span>').join('')}</div>
+      <p class="mute small center" style="margin:0">${w.len} letras</p>
+      ${w.pista ? `<p id="pista" class="center small" data-at="${pistaAt}" style="margin:0;color:var(--acc);${Date.now() < pistaAt ? 'visibility:hidden' : ''}">Pista: ${esc(w.pista)}</p>` : ''}
+      <form id="wf" class="card ${wrong ? 'shake' : ''}" style="display:grid;gap:12px">
+        <input type="text" id="wi" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribí la palabra" aria-label="Palabra" maxlength="40">
+        ${wrong ? '<span style="color:var(--acc);font-weight:700">No es esa, probá de nuevo</span>' : ''}
+        <button class="btn-acc" type="submit">Enviar</button></form></div>`;
+    $('#wf').addEventListener('submit', e => { e.preventDefault(); const t = $('#wi').value.trim(); if (!t || Date.now() > w.end) return; psend({ t: 'word', i: w.i, text: t }); });
+    $('#wi').focus();
+    return;
+  }
+  const m = w.mine;
+  app.innerHTML = `<div class="pl">${top}
+    <div class="res ${m && m.ok ? 'ok' : w.stage === 'q' ? 'wait' : 'no'}"><span class="big">${m && m.ok ? '¡Correcto!' : 'Se terminó el tiempo'}</span>${m && m.ok ? `<span style="font-size:22px;font-weight:800">+${fmt(m.pts)} pts</span>` : ''}</div>
+    ${w.respuesta ? `<div class="card center"><span class="mute small">La palabra era</span><div class="big" style="font-size:32px">${esc(String(w.respuesta).toUpperCase())}</div></div>` : ''}
+    <p class="mute small center">${w.stage === 'q' ? 'Esperá a que termine el tiempo…' : 'Esperá la próxima palabra…'}</p></div>`;
+}
+
+function playerTick(now) {
+  const p = $('#pista'); if (p && now >= +p.dataset.at) p.style.visibility = 'visible';
+}
+
+/* ---------- arranque ---------- */
+if (IS_ADMIN) adminInit();
+else {
+  me = store.get('smkt-p-' + SALA) || { pid: pidNew(), name: '' };
+  if (!/^[a-z0-9]{8,24}$/.test(me.pid || '')) me.pid = pidNew();
+  store.set('smkt-p-' + SALA, me);
+  if (me.name) app.innerHTML = `<div class="pl center"><h2>Conectando con la sala ${esc(SALA)}…</h2></div>`; else renderJoin();
+  pStart();
+}
+}
+</script>
+</body>
+</html>
